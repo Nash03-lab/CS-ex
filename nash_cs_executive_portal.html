@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nash CS EXECUTIVE | 3D Graphical Student Hub & AI Mentor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Custom animations, 3D effects & chat bubbles */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        /* 3D Perspective & Tilt Effects */
+        .scene-3d {
+            perspective: 1200px;
+        }
+        .card-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+            will-change: transform;
+        }
+        .card-3d:hover {
+            box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.22), 0 0 25px rgba(245, 158, 11, 0.18);
+        }
+        .card-3d-inner {
+            transform: translateZ(24px);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(1.5deg); }
+        }
+        .animate-float-3d {
+            animation: floatSlow 5s ease-in-out infinite;
+        }
+        .holo-sheen {
+            background: linear-gradient(125deg, rgba(255,255,255,0) 30%, rgba(251,191,36,0.18) 50%, rgba(255,255,255,0) 70%);
+            background-size: 200% 200%;
+            transition: background-position 0.6s ease;
+        }
+        .holo-sheen:hover {
+            background-position: 100% 100%;
+        }
+        #three-bg-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .chat-bubble-user {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #ffffff;
+            border-radius: 1rem 1rem 0.25rem 1rem;
+        }
+        .chat-bubble-ai {
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem 1rem 1rem 0.25rem;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-900 font-sans antialiased min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- Interactive 3D WebGL Ambient Stage -->
+    <canvas id="three-bg-canvas"></canvas>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-navy-950/85 backdrop-blur-xl text-white sticky top-0 z-40 shadow-2xl border-b border-amber-500/20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Brand Logo & Title -->
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="navigateTo('dashboard')">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-navy-950 font-bold text-xl shadow-md">
+                        <i class="fa-solid fa-scale-balanced"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Nash <span class="text-amber-400">CS EXECUTIVE</span></h1>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">ICSI Executive Programme • Governance & Corporate Law Hub</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Menu -->
+                <nav class="flex items-center space-x-1 sm:space-x-3">
+                    <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium transition-all bg-slate-800 text-amber-400">
+                        <i class="fa-solid fa-house mr-1.5"></i><span class="hidden sm:inline">Dashboard</span>
+                    </button>
+                    <button onclick="navigateTo('module1')" id="nav-module1" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                        <i class="fa-solid fa-book-open mr-1.5"></i><span>Module 1</span>
+                    </button>
+                    <button onclick="navigateTo('success')" id="nav-success" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                        <i class="fa-solid fa-trophy mr-1.5"></i><span>Success</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- User Prefix Banner (Shown if user already entered their name) -->
+    <div id="prefix-banner" class="hidden relative z-30 bg-gradient-to-r from-amber-500/20 via-slate-900/90 to-slate-950/90 backdrop-blur-md border-b border-amber-400/30 py-2 px-4">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between text-xs sm:text-sm gap-2">
+            <div class="flex items-center space-x-2">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400 text-navy-950">
+                    Future Member of ICSI
+                </span>
+                <span class="font-semibold text-white" id="banner-user-name">CS Aspirant</span>
+            </div>
+            <p class="font-serif italic text-amber-300 font-semibold">"CS is not Earned, it is Owned."</p>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="relative z-10 flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="space-y-8 animate-fade-in">
+            <!-- Hero Motivational Banner with Interactive 3D Canvas Stage -->
+            <div class="relative rounded-3xl overflow-hidden bg-gradient-to-br from-navy-900/95 via-slate-900/90 to-navy-950/95 backdrop-blur-xl text-white shadow-2xl border border-amber-400/30">
+                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#fbbf24_1px,transparent_1px)] [background-size:20px_20px]"></div>
+                <div class="relative p-6 sm:p-10 lg:p-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="inline-flex items-center space-x-2 bg-slate-800/90 border border-amber-400/30 px-3.5 py-1.5 rounded-full text-xs font-medium text-amber-400">
+                            <i class="fa-solid fa-cube"></i>
+                            <span>3D Interactive CS Executive Hub</span>
+                        </div>
+                        <blockquote id="hero-quote" class="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold leading-snug text-white">
+                            "Every time you think of closing this book, just remember the journey which made you open the book."
+                        </blockquote>
+                        <p id="hero-quote-author" class="text-sm text-amber-400 font-medium">— CS Executive Study Mantra</p>
+                        <div class="pt-2 flex flex-wrap gap-3">
+                            <button onclick="cycleQuote()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition flex items-center gap-2">
+                                <i class="fa-solid fa-rotate"></i> Next Quote
+                            </button>
+                            <button onclick="navigateTo('module1')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-navy-950 text-sm font-bold shadow-lg shadow-amber-500/20 transition flex items-center gap-2">
+                                Explore 3D Module 1 <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive 3D Scales & Emblem Viewport + Quick Prefix Card -->
+                    <div class="lg:col-span-5 flex flex-col items-center space-y-4">
+                        <div class="w-full h-56 sm:h-64 rounded-2xl bg-gradient-to-b from-slate-800/60 to-navy-950/90 border border-amber-400/30 relative overflow-hidden shadow-inner flex items-center justify-center">
+                            <canvas id="hero-3d-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+                            <span class="absolute bottom-2.5 right-3 text-[10px] uppercase tracking-widest text-amber-300/80 bg-navy-950/70 px-2.5 py-1 rounded-full border border-amber-400/20 pointer-events-none">
+                                <i class="fa-solid fa-hand-pointer mr-1"></i> Drag to Rotate 3D Emblem
+                            </span>
+                        </div>
+                        <button onclick="navigateTo('success')" class="w-full py-2.5 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs sm:text-sm font-semibold transition border border-amber-400/30 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-crown text-amber-400"></i> Claim Your "CS" Prefix 3D Crest →
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Motivational Quotes Grid with 3D Tilt & Bespoke Illustrated Badges -->
+            <div class="scene-3d">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-fire text-amber-400"></i> Fuel Your CS Preparation
+                    </h2>
+                    <span class="text-xs text-slate-400">Hover cards for 3D depth</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="card-3d holo-sheen bg-white/95 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-amber-200/60 flex flex-col justify-between">
+                        <div class="card-3d-inner">
+                            <div class="w-12 h-12 mb-4 rounded-xl bg-navy-900 p-2 flex items-center justify-center shadow-md">
+                                <svg viewBox="0 0 64 64" class="w-full h-full">
+                                    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+                                    <polygon points="32,4 58,18 58,46 32,60 6,46 6,18" fill="none" stroke="url(#g1)" stroke-width="3"/>
+                                    <text x="32" y="39" text-anchor="middle" fill="#fbbf24" font-family="serif" font-weight="bold" font-size="22">CS</text>
+                                </svg>
+                            </div>
+                            <p class="font-serif italic text-slate-700 text-base leading-relaxed mb-4">
+                                "Those two letters before your name — <span class="font-bold text-navy-900 not-italic">CS</span> — require sacrifice today so you can command respect tomorrow."
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-slate-100">
+                            <span>Corporate Governance</span>
+                            <i class="fa-solid fa-quote-right text-amber-500"></i>
+                        </div>
+                    </div>
+                    <div class="card-3d holo-sheen bg-white/95 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-blue-200/60 flex flex-col justify-between">
+                        <div class="card-3d-inner">
+                            <div class="w-12 h-12 mb-4 rounded-xl bg-blue-950 p-2 flex items-center justify-center shadow-md">
+                                <svg viewBox="0 0 64 64" class="w-full h-full">
+                                    <rect x="14" y="10" width="36" height="44" rx="4" fill="none" stroke="#60a5fa" stroke-width="3"/>
+                                    <line x1="22" y1="22" x2="42" y2="22" stroke="#fbbf24" stroke-width="3"/>
+                                    <line x1="22" y1="32" x2="42" y2="32" stroke="#93c5fd" stroke-width="2.5"/>
+                                    <line x1="22" y1="42" x2="34" y2="42" stroke="#93c5fd" stroke-width="2.5"/>
+                                </svg>
+                            </div>
+                            <p class="font-serif italic text-slate-700 text-base leading-relaxed mb-4">
+                                "Sections, Case Laws, and Secretarial Standards may seem vast today, but every single page you master builds the backbone of corporate India."
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-slate-100">
+                            <span>Companies Act, 2013</span>
+                            <i class="fa-solid fa-quote-right text-blue-500"></i>
+                        </div>
+                    </div>
+                    <div class="card-3d holo-sheen bg-white/95 backdrop-blur-md p-6 rounded-2xl shadow-lg border border-emerald-200/60 flex flex-col justify-between">
+                        <div class="card-3d-inner">
+                            <div class="w-12 h-12 mb-4 rounded-xl bg-emerald-950 p-2 flex items-center justify-center shadow-md">
+                                <svg viewBox="0 0 64 64" class="w-full h-full">
+                                    <circle cx="32" cy="32" r="24" fill="none" stroke="#34d399" stroke-width="3"/>
+                                    <polyline points="22,33 29,40 44,24" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <p class="font-serif italic text-slate-700 text-base leading-relaxed mb-4">
+                                "Morning study, evening exam — success in CS Executive isn't about 16 hours one day; it's about showing up with focus every single day."
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-slate-100">
+                            <span>Consistency Wins</span>
+                            <i class="fa-solid fa-quote-right text-emerald-500"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Module 1 Quick Access Cards with Custom 3D Visual Artwork Headers -->
+            <div class="scene-3d">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-amber-400"></i> Module 1 Subjects Overview
+                    </h2>
+                    <button onclick="navigateTo('module1')" class="text-sm font-semibold text-amber-400 hover:text-amber-300">
+                        Open Study Portal →
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Paper 1: JIGL -->
+                    <div onclick="openSubject('JIGL')" class="card-3d cursor-pointer group bg-white/95 backdrop-blur-md rounded-2xl overflow-hidden border border-slate-200 shadow-xl hover:border-blue-400 transition-all">
+                        <!-- Bespoke 3D-style SVG Visual Banner for JIGL -->
+                        <div class="h-36 bg-gradient-to-br from-blue-950 via-indigo-900 to-slate-900 relative overflow-hidden p-4 flex items-center justify-between">
+                            <svg viewBox="0 0 220 120" class="w-full h-full">
+                                <defs>
+                                    <linearGradient id="jiglGrad" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/>
+                                    </linearGradient>
+                                </defs>
+                                <!-- Isometric Pillars of Justice -->
+                                <polygon points="30,95 110,112 190,95 110,78" fill="#1e3a8a" opacity="0.7"/>
+                                <rect x="52" y="42" width="12" height="46" rx="2" fill="url(#jiglGrad)"/>
+                                <rect x="104" y="34" width="12" height="54" rx="2" fill="#fbbf24"/>
+                                <rect x="156" y="42" width="12" height="46" rx="2" fill="url(#jiglGrad)"/>
+                                <polygon points="40,42 110,16 180,42" fill="#3b82f6" stroke="#93c5fd" stroke-width="1.5"/>
+                                <circle cx="110" cy="31" r="5" fill="#fbbf24"/>
+                            </svg>
+                            <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-200 text-xs font-bold backdrop-blur-sm">PAPER 1</span>
+                        </div>
+                        <div class="p-5">
+                            <h3 class="text-lg font-bold text-navy-900 group-hover:text-blue-700 transition">JIGL</h3>
+                            <p class="text-xs text-slate-500 mt-1 mb-4">Jurisprudence, Interpretation & General Laws</p>
+                            <div class="flex items-center justify-between text-xs font-medium text-slate-600 pt-3 border-t border-slate-100">
+                                <span id="dash-count-JIGL">14 Chapters</span>
+                                <span class="text-blue-600 font-bold group-hover:translate-x-1 transition-transform">Study + AI →</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paper 2: CLAW -->
+                    <div onclick="openSubject('CLAW')" class="card-3d cursor-pointer group bg-white/95 backdrop-blur-md rounded-2xl overflow-hidden border-2 border-amber-400 shadow-xl hover:border-amber-500 transition-all relative">
+                        <!-- Bespoke 3D-style SVG Visual Banner for CLAW -->
+                        <div class="h-36 bg-gradient-to-br from-amber-950 via-navy-900 to-slate-900 relative overflow-hidden p-4 flex items-center justify-between">
+                            <svg viewBox="0 0 220 120" class="w-full h-full">
+                                <defs>
+                                    <linearGradient id="clawGold" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#d97706"/>
+                                    </linearGradient>
+                                </defs>
+                                <!-- Isometric Corporate Tower & Golden Gear -->
+                                <polygon points="85,105 110,115 110,30 85,20" fill="#b45309"/>
+                                <polygon points="110,115 135,105 135,20 110,30" fill="url(#clawGold)"/>
+                                <polygon points="85,20 110,10 135,20 110,30" fill="#fef08a"/>
+                                <circle cx="162" cy="64" r="22" fill="none" stroke="#fbbf24" stroke-width="4" stroke-dasharray="8 4"/>
+                                <circle cx="58" cy="68" r="16" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6 3"/>
+                            </svg>
+                            <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold backdrop-blur-sm">PAPER 2</span>
+                            <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-amber-400 text-navy-950 text-[10px] font-extrabold uppercase tracking-wide shadow">
+                                19 Chapters Loaded
+                            </span>
+                        </div>
+                        <div class="p-5">
+                            <h3 class="text-lg font-bold text-navy-900 group-hover:text-amber-700 transition">CLAW</h3>
+                            <p class="text-xs text-slate-500 mt-1 mb-4">Company Law & Practice (Part A & Part B)</p>
+                            <div class="flex items-center justify-between text-xs font-medium text-slate-600 pt-3 border-t border-slate-100">
+                                <span id="dash-count-CLAW">19 Chapters</span>
+                                <span class="text-amber-600 font-bold group-hover:translate-x-1 transition-transform">Study + AI →</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paper 3: SBILL -->
+                    <div onclick="openSubject('SBILL')" class="card-3d cursor-pointer group bg-white/95 backdrop-blur-md rounded-2xl overflow-hidden border border-slate-200 shadow-xl hover:border-emerald-400 transition-all">
+                        <!-- Bespoke 3D-style SVG Visual Banner for SBILL -->
+                        <div class="h-36 bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900 relative overflow-hidden p-4 flex items-center justify-between">
+                            <svg viewBox="0 0 220 120" class="w-full h-full">
+                                <defs>
+                                    <linearGradient id="sbillGrad" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#059669"/>
+                                    </linearGradient>
+                                </defs>
+                                <!-- Isometric Rising Business Blocks & Shield -->
+                                <rect x="48" y="68" width="24" height="34" rx="3" fill="#047857"/>
+                                <rect x="82" y="50" width="24" height="52" rx="3" fill="#10b981"/>
+                                <rect x="116" y="30" width="24" height="72" rx="3" fill="url(#sbillGrad)"/>
+                                <path d="M166,34 L188,42 L188,64 C188,78 166,88 166,88 C166,88 144,78 144,64 L144,42 Z" fill="none" stroke="#fbbf24" stroke-width="3"/>
+                                <polyline points="158,61 164,67 176,53" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+                            </svg>
+                            <span class="absolute top-3 left-3 px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold backdrop-blur-sm">PAPER 3</span>
+                        </div>
+                        <div class="p-5">
+                            <h3 class="text-lg font-bold text-navy-900 group-hover:text-emerald-700 transition">SBILL</h3>
+                            <p class="text-xs text-slate-500 mt-1 mb-4">Setting Up of Business, Industrial & Labour Laws</p>
+                            <div class="flex items-center justify-between text-xs font-medium text-slate-600 pt-3 border-t border-slate-100">
+                                <span id="dash-count-SBILL">15 Chapters</span>
+                                <span class="text-emerald-600 font-bold group-hover:translate-x-1 transition-transform">Study + AI →</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: MODULE 1 (SUBJECTS -> CHAPTERS -> AI TUTOR) ==================== -->
+        <section id="view-module1" class="hidden space-y-6 animate-fade-in">
+            <!-- Top Breadcrumb & Upload Action -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center flex-wrap gap-2 text-sm">
+                    <button onclick="navigateTo('dashboard')" class="text-slate-500 hover:text-navy-900 font-medium">Dashboard</button>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                    <button onclick="resetToSubjects()" class="text-slate-700 hover:text-navy-900 font-semibold">Module 1</button>
+                    <span id="crumb-subject-wrap" class="hidden items-center gap-2">
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                        <button onclick="backToChapters()" id="crumb-subject" class="text-amber-600 font-bold hover:underline">CLAW</button>
+                    </span>
+                    <span id="crumb-chapter-wrap" class="hidden items-center gap-2">
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                        <span id="crumb-chapter" class="text-navy-900 font-semibold truncate max-w-[200px] sm:max-w-xs">Lesson 1</span>
+                    </span>
+                </div>
+
+                <!-- Upload Study Material Button -->
+                <div class="flex items-center gap-2">
+                    <button onclick="openUploadModal()" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-up text-amber-400"></i>
+                        <span>Upload Chapter Material</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP A: Subject Selection Cards -->
+            <div id="module1-subjects" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Rendered via JS -->
+            </div>
+
+            <!-- STEP B: Chapters List for Selected Subject -->
+            <div id="module1-chapters" class="hidden space-y-5">
+                <div class="bg-navy-900 text-white p-6 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span id="subject-badge" class="px-3 py-1 rounded-lg bg-amber-500 text-navy-950 text-xs font-bold uppercase">PAPER 2</span>
+                        <h2 id="subject-title" class="text-2xl font-bold mt-2">Company Law & Practice (CLAW)</h2>
+                        <p id="subject-desc" class="text-sm text-slate-300 mt-1">Select a chapter below to read key provisions and ask chapter-wise doubts to the AI Mentor.</p>
+                    </div>
+                    <button onclick="resetToSubjects()" class="self-start sm:self-center px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+                        ← All Subjects
+                    </button>
+                </div>
+
+                <!-- Filter / Search Chapters -->
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="chapter-search" oninput="filterChapters()" placeholder="Search chapter name or number (e.g., Memorandum, Share Capital, Directors)..." class="w-full pl-11 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm">
+                </div>
+
+                <!-- Chapter Cards Container -->
+                <div id="chapters-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
+
+            <!-- STEP C: Chapter Study Workspace + Domain-Locked AI Chatbot -->
+            <div id="module1-workspace" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left Column: Chapter Notes & Uploaded Material (7 cols) -->
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+                    <div class="p-5 bg-slate-900 text-white flex items-center justify-between gap-3">
+                        <div>
+                            <span id="ws-subject-tag" class="text-xs font-bold text-amber-400 uppercase tracking-wider">CLAW • Lesson 1</span>
+                            <h3 id="ws-chapter-title" class="text-lg sm:text-xl font-bold mt-0.5">Introduction to Company Law</h3>
+                        </div>
+                        <button onclick="backToChapters()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 shrink-0">
+                            ← Chapters
+                        </button>
+                    </div>
+
+                    <!-- Study Material Tabs -->
+                    <div class="px-5 pt-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                        <div class="flex space-x-4 text-sm font-medium">
+                            <button class="pb-3 border-b-2 border-amber-500 text-navy-900 font-semibold">
+                                <i class="fa-solid fa-file-lines mr-1.5 text-amber-600"></i>Chapter Notes & Key Sections
+                            </button>
+                        </div>
+                        <button onclick="openUploadModal(true)" class="text-xs font-semibold text-amber-600 hover:text-amber-700 pb-2">
+                            + Add / Edit Notes
+                        </button>
+                    </div>
+
+                    <!-- Notes Body -->
+                    <div id="ws-chapter-content" class="p-5 sm:p-6 overflow-y-auto max-h-[540px] prose prose-slate max-w-none text-sm leading-relaxed space-y-4">
+                        <!-- Dynamically populated notes -->
+                    </div>
+                </div>
+
+                <!-- Right Column: AI Doubt Solver Chatbot (Strictly JIGL, CLAW, SBILL) (5 cols) -->
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[660px] overflow-hidden">
+                    <!-- Chatbot Header -->
+                    <div class="p-4 bg-gradient-to-r from-navy-900 to-slate-800 text-white flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500 text-navy-950 flex items-center justify-center font-bold shadow">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-sm font-bold flex items-center gap-1.5">
+                                    Nash CS AI Tutor
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                                </h4>
+                                <p class="text-[11px] text-slate-300">Strictly trained for JIGL, CLAW & SBILL</p>
+                            </div>
+                        </div>
+                        <button onclick="clearChat()" title="Clear Chat" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded-lg hover:bg-white/10">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+
+                    <!-- Domain Guardrail Pill -->
+                    <div class="bg-amber-50 border-b border-amber-100 px-4 py-2 text-[11px] text-amber-900 flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-amber-600"></i>
+                        <span>Scope: Answers queries <strong>only</strong> related to JIGL, CLAW, SBILL & uploaded notes.</span>
+                    </div>
+
+                    <!-- Chat Messages Area -->
+                    <div id="chat-messages" class="flex-grow p-4 overflow-y-auto space-y-4 bg-slate-50/50">
+                        <!-- Welcome Message injected via JS -->
+                    </div>
+
+                    <!-- Suggested Chapter Prompts -->
+                    <div id="suggested-prompts" class="px-3 py-2 bg-white border-t border-slate-100 flex gap-2 overflow-x-auto">
+                        <!-- Dynamic quick questions -->
+                    </div>
+
+                    <!-- Chat Input Box -->
+                    <form onsubmit="handleChatSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+                        <input type="text" id="chat-input" placeholder="Ask a doubt from this chapter..." autocomplete="off"
+                            class="flex-grow px-4 py-2.5 rounded-xl bg-slate-100 border border-transparent focus:bg-white focus:border-amber-500 focus:outline-none text-sm">
+                        <button type="submit" id="chat-send-btn" class="px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-amber-500 text-white hover:text-navy-950 font-semibold text-sm transition flex items-center justify-center">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 3: SUCCESS STORIES & CS PREFIX GENERATOR ==================== -->
+        <section id="view-success" class="hidden space-y-10 animate-fade-in">
+            <!-- Header -->
+            <div class="text-center max-w-3xl mx-auto space-y-3">
+                <span class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 border border-amber-400/40 text-amber-300 uppercase tracking-wider">
+                    Hall of Perseverance
+                </span>
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">Inspiring CS Success Stories</h2>
+                <p class="text-slate-300 text-sm sm:text-base">
+                    From multiple attempts to All India Ranks, every Company Secretary shares one trait: they refused to quit until those two golden letters stood before their name.
+                </p>
+            </div>
+
+            <!-- Success Stories Cards with Illustrated Portraits & 3D Depth -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 scene-3d">
+                <!-- Story 1 -->
+                <div class="card-3d holo-sheen bg-white/95 backdrop-blur-md rounded-2xl p-6 border border-slate-200 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center space-x-3.5 mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-navy-900 to-indigo-900 p-1.5 flex items-center justify-center shadow-md shrink-0 border border-amber-400/40">
+                                <svg viewBox="0 0 64 64" class="w-full h-full">
+                                    <circle cx="32" cy="24" r="11" fill="#fbbf24"/>
+                                    <path d="M14,54 C14,41 50,41 50,54" fill="#60a5fa"/>
+                                    <polygon points="32,4 35,11 42,11 36,15 38,22 32,18 26,22 28,15 22,11 29,11" fill="#fde047"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-navy-900">CS Ananya Sharma</h3>
+                                <p class="text-xs text-amber-600 font-semibold">AIR 4 • Executive & Professional</p>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-600 leading-relaxed italic">
+                            "Company Law looked intimidating at first. Instead of memorizing blindly, I focused on bare act keywords, section numbers, and writing daily case-law answers. Consistency turned my fear into my highest-scoring subject."
+                        </p>
+                    </div>
+                    <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <span><i class="fa-solid fa-check-circle text-emerald-500 mr-1"></i>First Attempt Cleared</span>
+                        <span>ICSI Member</span>
+                    </div>
+                </div>
+
+                <!-- Story 2 -->
+                <div class="card-3d holo-sheen bg-white/95 backdrop-blur-md rounded-2xl p-6 border border-slate-200 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center space-x-3.5 mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 p-1.5 flex items-center justify-center shadow-md shrink-0">
+                                <svg viewBox="0 0 64 64" class="w-full h-full">
+                                    <circle cx="32" cy="24" r="11" fill="#0f172a"/>
+                                    <path d="M14,54 C14,41 50,41 50,54" fill="#1e293b"/>
+                                    <path d="M26,42 L32,52 L38,42" fill="#fbbf24"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-navy-900">CS Karthik Subramanian</h3>
+                                <p class="text-xs text-amber-600 font-semibold">Corporate Governance Lead</p>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-600 leading-relaxed italic">
+                            "I failed Module 1 twice by 6 marks. The day I started revising 3 chapters every Sunday and practicing past exam questions, everything changed. Today, signing board resolutions as a CS makes every sleepless night worth it."
+                        </p>
+                    </div>
+                    <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <span><i class="fa-solid fa-fire text-amber-500 mr-1"></i>Comeback Story</span>
+                        <span>ICSI Member</span>
+                    </div>
+                </div>
+
+                <!-- Story 3 -->
+                <div class="card-3d holo-sheen bg-white/95 backdrop-blur-md rounded-2xl p-6 border border-slate-200 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center space-x-3.5 mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-800 to-slate-900 p-1.5 flex items-center justify-center shadow-md shrink-0 border border-emerald-400/40">
+                                <svg viewBox="0 0 64 64" class="w-full h-full">
+                                    <circle cx="32" cy="24" r="11" fill="#fde68a"/>
+                                    <path d="M14,54 C14,41 50,41 50,54" fill="#10b981"/>
+                                    <rect x="24" y="44" width="16" height="10" rx="2" fill="#fbbf24"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-navy-900">CS Meera Nair</h3>
+                                <p class="text-xs text-amber-600 font-semibold">Practicing Company Secretary (PCS)</p>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-600 leading-relaxed italic">
+                            "JIGL and SBILL taught me how businesses are born and regulated in India. Treat your study book like a future practitioner's manual, not just an exam syllabus."
+                        </p>
+                    </div>
+                    <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <span><i class="fa-solid fa-award text-blue-500 mr-1"></i>Founder, MN Associates</span>
+                        <span>ICSI Member</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AT LAST: Interactive Name Input + "CS" Prefix + Required Quote -->
+            <div class="max-w-2xl mx-auto bg-gradient-to-br from-navy-950 via-navy-900 to-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-2xl border border-amber-500/30 relative overflow-hidden">
+                <div class="absolute -right-10 -bottom-10 text-amber-500/10 text-9xl pointer-events-none">
+                    <i class="fa-solid fa-crown"></i>
+                </div>
+
+                <div class="relative z-10 text-center space-y-5">
+                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 text-2xl mx-auto">
+                        <i class="fa-solid fa-signature"></i>
+                    </div>
+                    <h3 class="font-serif text-2xl sm:text-3xl font-bold">Claim Your Future Identity</h3>
+                    <p class="text-sm text-slate-300 max-w-md mx-auto">
+                        Enter your full name below to see how your name looks with the prestigious <strong>CS</strong> prefix.
+                    </p>
+
+                    <form onsubmit="handlePrefixClaim(event)" class="flex flex-col sm:flex-row gap-3 max-w-md mx-auto pt-2">
+                        <input type="text" id="student-name-input" required placeholder="Enter your name (e.g., Nash)"
+                            class="flex-grow px-4 py-3.5 rounded-xl bg-slate-800/90 border border-slate-600 text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 text-sm sm:text-base">
+                        <button type="submit" class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-navy-950 font-bold text-sm sm:text-base shadow-lg transition shrink-0">
+                            Add CS Prefix
+                        </button>
+                    </form>
+
+                    <!-- Result Card (Revealed after adding CS in front of their name) -->
+                    <div id="cs-identity-result" class="hidden mt-6 pt-6 border-t border-slate-700/80 space-y-5 animate-fade-in">
+                        <!-- Custom Rendered 3D Metallic Crest Canvas -->
+                        <div class="flex flex-col items-center">
+                            <canvas id="cs-crest-canvas" width="560" height="240" class="w-full max-w-md rounded-2xl shadow-2xl border border-amber-400/50"></canvas>
+                            <button type="button" onclick="downloadCrestBadge()" class="mt-3 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold border border-amber-400/30 transition flex items-center gap-2">
+                                <i class="fa-solid fa-download"></i> Download 3D CS Nameplate Image
+                            </button>
+                        </div>
+
+                        <div class="inline-block px-6 py-3 rounded-2xl bg-slate-800/90 border border-amber-400/50 shadow-inner">
+                            <p class="text-[11px] uppercase tracking-widest text-slate-400 mb-0.5">Official Designation</p>
+                            <p id="cs-prefixed-name" class="font-serif text-2xl sm:text-3xl font-bold text-amber-400 tracking-wide">
+                                CS Nash
+                            </p>
+                        </div>
+
+                        <div class="py-3 px-4 rounded-xl bg-amber-500/10 border border-amber-400/30">
+                            <p class="font-serif text-xl sm:text-2xl font-bold text-white tracking-wide">
+                                “CS is not Earned, it is Owned.”
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Upload Chapter Material Modal -->
+    <div id="upload-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5 animate-fade-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-navy-900">Upload / Add Study Material</h3>
+                    <p class="text-xs text-slate-500">Add notes or upload a .txt / .md file for chapter-wise AI reference</p>
+                </div>
+                <button onclick="closeUploadModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveUploadedMaterial(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+                        <select id="upload-subject" onchange="populateUploadChapters()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-amber-500">
+                            <option value="JIGL">Paper 1: JIGL</option>
+                            <option value="CLAW" selected>Paper 2: CLAW</option>
+                            <option value="SBILL">Paper 3: SBILL</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Select Chapter (or Create New)</label>
+                        <select id="upload-chapter-select" onchange="toggleNewChapterInput()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-amber-500">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                </div>
+
+                <div id="new-chapter-title-wrap" class="hidden">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">New Chapter Title</label>
+                    <input type="text" id="upload-new-chapter-title" placeholder="e.g., Lesson 20: Secretarial Audit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Upload Text/Notes File (Optional)</label>
+                    <input type="file" id="upload-file-input" accept=".txt,.md,.csv,.json" onchange="handleFileRead(event)"
+                        class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Chapter Content / Study Notes</label>
+                    <textarea id="upload-content-text" rows="6" required placeholder="Paste your chapter notes, bare act sections, case laws, or summary here..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeUploadModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-amber-500 text-white hover:text-navy-950 text-sm font-bold transition">
+                        Save to Chapter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification (Never using alert()) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-navy-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center space-x-3 text-sm">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-amber-400"></i>
+            <span id="toast-msg">Notification</span>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="relative z-10 bg-white/95 backdrop-blur-md border-t border-slate-200 py-5 px-4 mt-12">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p class="font-semibold text-navy-900">Nash CS EXECUTIVE • ICSI Module 1 Learning Platform</p>
+            <p class="font-serif italic text-slate-600">"CS is not Earned, it is Owned."</p>
+        </div>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // 1. SYLLABUS DATA (Pre-loaded with CLAW, JIGL & SBILL)
+        // =========================================================================
+        const DEFAULT_SYLLABUS = {
+            JIGL: {
+                code: 'JIGL',
+                paper: 'Paper 1',
+                title: 'Jurisprudence, Interpretation & General Laws',
+                color: 'blue',
+                description: 'Foundational legal concepts, statutory interpretation, constitutional provisions, and procedural laws.',
+                chapters: [
+                    { id: 'jigl-1', number: 'Lesson 1', title: 'Sources of Law', notes: 'Key Concepts: Custom, Judicial Precedent (Stare Decisis, Ratio Decidendi, Obiter Dicta), Legislation, and Personal Laws. Austin, Salmond, Holland, and Kelsen theories of Jurisprudence.' },
+                    { id: 'jigl-2', number: 'Lesson 2', title: 'Constitution of India', notes: 'Fundamental Rights (Articles 12–35), Directive Principles of State Policy (Part IV), Fundamental Duties (Art. 51A), Writ Jurisdiction (Habeas Corpus, Mandamus, Prohibition, Certiorari, Quo Warranto) under Art. 32 & 226.' },
+                    { id: 'jigl-3', number: 'Lesson 3', title: 'Interpretation of Statutes', notes: 'Primary Rules: Literal Rule, Golden Rule, Mischief Rule (Heydon’s Case), Rule of Harmonious Construction. Secondary Rules: Noscitur a Sociis, Ejusdem Generis, Expressio Unius Est Exclusio Alterius.' },
+                    { id: 'jigl-4', number: 'Lesson 4', title: 'Administrative Laws', notes: 'Principles of Natural Justice: Nemo judex in causa sua (Rule against bias) and Audi alteram partem (Right to fair hearing). Delegated legislation and judicial review.' },
+                    { id: 'jigl-5', number: 'Lesson 5', title: 'Law of Torts', notes: 'Strict Liability (Rylands v. Fletcher), Absolute Liability (M.C. Mehta v. Union of India), Vicarious Liability, Defamation, Negligence, and Nuisance.' },
+                    { id: 'jigl-6', number: 'Lesson 6', title: 'Law relating to Civil Procedure (CPC, 1908)', notes: 'Res Sub Judice (Section 10), Res Judicata (Section 11), Place of Suing (Sections 15–20), Summons, Pleadings, Appeals, Reference, Review, and Revision.' },
+                    { id: 'jigl-7', number: 'Lesson 7', title: 'Laws relating to Crime and its Procedure', notes: 'Bharatiya Nyaya Sanhita (BNS) & Bharatiya Nagarik Suraksha Sanhita (BNSS) / IPC & CrPC fundamentals: Mens Rea, Actus Reus, Cognizable vs Non-Cognizable Offences, Bail, and Trial Stages.' },
+                    { id: 'jigl-8', number: 'Lesson 8', title: 'Law relating to Evidence', notes: 'Bharatiya Sakshya Adhiniyam (BSA) / Indian Evidence Act: Relevancy of Facts, Admissions, Confessions, Dying Declaration, Estoppel, and Burden of Proof.' },
+                    { id: 'jigl-9', number: 'Lesson 9', title: 'Law relating to Specific Relief', notes: 'Specific Relief Act, 1963: Recovery of Possession, Specific Performance of Contracts (Section 10), Rectification, Rescission, Cancellation, Declaratory Decrees, and Injunctions.' },
+                    { id: 'jigl-10', number: 'Lesson 10', title: 'Law relating to Limitation', notes: 'Limitation Act, 1963: Bar of Limitation (Section 3), Condonation of Delay (Section 5), Legal Disability (Section 6), Acknowledgment in Writing (Section 18).' },
+                    { id: 'jigl-11', number: 'Lesson 11', title: 'Law relating to Arbitration, Mediation & Conciliation', notes: 'Arbitration and Conciliation Act, 1996: Arbitration Agreement (Sec 7), Appointment of Arbitrators (Sec 11), Interim Measures (Sec 9 & 17), Setting Aside Arbitral Award (Sec 34).' },
+                    { id: 'jigl-12', number: 'Lesson 12', title: 'Indian Stamp Law', notes: 'Indian Stamp Act, 1899: Instruments chargeable with duty (Section 3), E-stamping, Adjudication of Stamp Duty (Section 31), Impounding of unstamped instruments (Section 33).' },
+                    { id: 'jigl-13', number: 'Lesson 13', title: 'Law relating to Registration of Documents', notes: 'Registration Act, 1908: Compulsorily Registrable Documents (Section 17), Optionally Registrable Documents (Section 18), Time for presenting documents (Section 23), Effect of non-registration (Section 49).' },
+                    { id: 'jigl-14', number: 'Lesson 14', title: 'Right to Information & Information Technology Law', notes: 'RTI Act, 2005 (PIO, 30-day timeline, Exemptions u/s 8) & Information Technology Act, 2000 (Digital Signatures, Electronic Governance, Cyber Offences).' }
+                ]
+            },
+            CLAW: {
+                code: 'CLAW',
+                paper: 'Paper 2',
+                title: 'Company Law & Practice (Part A & Part B)',
+                color: 'amber',
+                description: 'Complete 19-chapter syllabus covering Companies Act, 2013, Corporate Administration, Board Meetings & Secretarial Standards.',
+                chapters: [
+                    { id: 'claw-1', number: 'Lesson 1', title: 'Introduction to Company Law', notes: 'Part A • Characteristics of a Company: Separate Legal Entity (Salomon v. Salomon & Co. Ltd.), Perpetual Succession, Limited Liability, Common Seal, Transferability of Shares. Lifting of Corporate Veil (Gilford Motor Co. v. Horne, Daimler Co. Ltd., Dinshaw Maneckjee Petit). Types of Companies u/s 2: OPC, Small Company (Sec 2(85)), Section 8 Company, Dormant Company (Sec 455).' },
+                    { id: 'claw-2', number: 'Lesson 2', title: 'Legal Status & Registered Office of a Company', notes: 'Incorporation of Company (Section 7, Form SPICe+ INC-32), Effect of Registration (Section 9), Registered Office of Company (Section 12, Form INC-22), Shifting of Registered Office within city, within state (RD approval), and from one state to another (Form INC-23).' },
+                    { id: 'claw-3', number: 'Lesson 3', title: 'Memorandum and Articles of Association', notes: 'Memorandum of Association (Section 4): Name, Registered Office, Objects, Liability, Capital, Subscription Clauses. Doctrine of Ultra Vires (Ashbury Railway Carriage v. Riche). Articles of Association (Section 5) & Entrenchment Provisions. Doctrine of Constructive Notice & Doctrine of Indoor Management (Royal British Bank v. Turquand).' },
+                    { id: 'claw-4', number: 'Lesson 4', title: 'Shares and Share Capital', notes: 'Kinds of Share Capital (Section 43): Equity (with voting or DVR) & Preference Shares. Issue at Premium (Sec 52), Prohibition on Issue at Discount (Sec 53), Sweat Equity Shares (Sec 54), Issue & Redemption of Preference Shares (Sec 55), Rights Issue (Sec 62(1)(a)), ESOP (Sec 62(1)(b)), Preferential Allotment (Sec 62(1)(c)), Bonus Shares (Sec 63), Reduction of Share Capital (Sec 66), Buy-Back of Securities (Sec 68–70).' },
+                    { id: 'claw-5', number: 'Lesson 5', title: 'Members and Shareholders', notes: 'Definition of Member (Section 2(55)), Modes of acquiring membership, Register of Members (Section 88, Form MGT-1), Declaration of Significant Beneficial Ownership (Section 90, Form BEN-1/BEN-2), Transfer & Transmission of Securities (Section 56, Form SH-4), Nomination (Section 72).' },
+                    { id: 'claw-6', number: 'Lesson 6', title: 'Debt Instruments & Deposits', notes: 'Debentures (Section 71): Debenture Trustee, Debenture Redemption Reserve (DRR), Pari Passu clause. Acceptance of Deposits by Companies (Sections 73–76, Form DPT-3): Eligible Companies, Deposit Repayment Reserve, Exemptions under Rule 2(1)(c).' },
+                    { id: 'claw-7', number: 'Lesson 7', title: 'Charges', notes: 'Definition of Charge (Section 2(16)), Fixed vs Floating Charge, Crystallization of Floating Charge. Duty to Register Charges (Section 77, Form CHG-1 / CHG-9 within 30 days), Satisfaction of Charge (Section 82, Form CHG-4), Register of Charges (Section 85, Form CHG-7).' },
+                    { id: 'claw-8', number: 'Lesson 8', title: 'Distribution of Profits & Dividend', notes: 'Declaration of Dividend (Section 123): Sources (Current year profits, accumulated free reserves), Transfer to Reserves, Interim Dividend vs Final Dividend. Unpaid Dividend Account (Section 124 — transfer within 7 days after 30 days), Investor Education and Protection Fund (IEPF, Section 125 — 7 years unclaimed).' },
+                    { id: 'claw-9', number: 'Lesson 9', title: 'Accounts and Auditors', notes: 'Books of Account (Section 128), Financial Statements (Section 129, Schedule III), Board’s Report (Section 134), Corporate Social Responsibility (Section 135 — Net worth ≥ ₹500 Cr, Turnover ≥ ₹1000 Cr, or Net Profit ≥ ₹5 Cr; 2% spend). Appointment, Rotation & Removal of Auditors (Sections 139–148, CARO, NFRA).' },
+                    { id: 'claw-10', number: 'Lesson 10', title: 'Compromise, Arrangement and Amalgamation', notes: 'Sections 230–240 of Companies Act, 2013: Power to compromise or make arrangements with creditors and members (Sec 230), NCLT powers (Sec 231), Merger and Amalgamation of Companies (Sec 232), Fast Track Merger for Small Companies / Holding-Subsidiary (Sec 233), Cross Border Mergers (Sec 234).' },
+                    { id: 'claw-11', number: 'Lesson 11', title: 'Dormant Company', notes: 'Section 455 of Companies Act, 2013: Inactive company (no significant accounting transaction during last 2 financial years) applying for Dormant status via Form MSC-1, Registrar certificate in MSC-2, Minimum Directors (3 Public, 2 Private, 1 OPC), Annual Return in Form MSC-3.' },
+                    { id: 'claw-12', number: 'Lesson 12', title: 'Inspection, Inquiry and Investigation', notes: 'Sections 206–229: Power to call for information, inspect books and conduct inquiries (Sec 206), Investigation into affairs of company by Central Government (Sec 210), Serious Fraud Investigation Office (SFIO — Sec 211 & 212), Freezing of assets (Sec 221).' },
+                    { id: 'claw-13', number: 'Lesson 13', title: 'General Meetings', notes: 'Part B • Annual General Meeting (Section 96 — within 6 months from close of FY, max gap 15 months), Extraordinary General Meeting (Section 100), Notice of Meeting (Section 101 — clear 21 days), Quorum (Section 103), Chairman (Sec 104), Proxies (Sec 105, Form MGT-11), Voting & E-voting (Sec 107–108), Postal Ballot (Sec 110), Ordinary & Special Resolutions (Sec 114), Secretarial Standard-2 (SS-2).' },
+                    { id: 'claw-14', number: 'Lesson 14', title: 'Directors', notes: 'Board Composition (Section 149): Min Directors (3 Public, 2 Private, 1 OPC), Max 15 (increase by Special Resolution), Woman Director, Resident Director (182 days), Independent Directors (Sec 149(6) & Schedule IV). DIN (Sec 153–159), Appointment (Sec 152, 160, 161), Disqualifications (Sec 164), Vacation of Office (Sec 167), Resignation (Sec 168), Removal (Sec 169).' },
+                    { id: 'claw-15', number: 'Lesson 15', title: 'Board Composition and Powers of the Board', notes: 'Meetings of Board (Section 173 — min 4 meetings a year, max gap 120 days, 7 days notice), Quorum (Section 174 — 1/3rd or 2 directors whichever is higher), Passing Resolution by Circulation (Section 175), Audit Committee (Sec 177), Nomination & Remuneration Committee (Sec 178), Powers of Board (Sec 179), Restrictions on Powers of Board (Sec 180 — Special Resolution), Related Party Transactions (Sec 188), Secretarial Standard-1 (SS-1).' },
+                    { id: 'claw-16', number: 'Lesson 16', title: 'Meetings of Board and its Committees', notes: 'Detailed compliance under Secretarial Standard-1 (SS-1): Convening a Meeting, Video Conferencing / OAVM rules, Attendance Registers, Minutes of Board and Committee Meetings (entered within 30 days), Preservation of Minutes permanently.' },
+                    { id: 'claw-17', number: 'Lesson 17', title: 'Corporate Social Responsibility (CSR) — Governance & Compliance', notes: 'Section 135 & CSR Policy Rules: CSR Committee composition, Role of Board, Permitted CSR Activities under Schedule VII, Treatment of Unspent CSR Amount (Ongoing vs Other than Ongoing Projects), Impact Assessment.' },
+                    { id: 'claw-18', number: 'Lesson 18', title: 'Annual Report — Disclosures & Secretarial Audit', notes: 'Section 92 (Annual Return in Form MGT-7 / MGT-7A), Section 134 (Board’s Report disclosures), Section 204 (Secretarial Audit for Listed & prescribed Public Companies in Form MR-3 by a Practicing Company Secretary).' },
+                    { id: 'claw-19', number: 'Lesson 19', title: 'Key Managerial Personnel (KMP) and their Remuneration', notes: 'Section 2(51) & Section 203: Mandatory appointment of Whole-time KMP (MD/CEO/Manager, Company Secretary, CFO) in Listed & Public Companies with paid-up capital ≥ ₹10 Cr (and CS in Private Companies with paid-up capital ≥ ₹10 Cr under Rule 8A). Managerial Remuneration (Section 197 & Schedule V — overall cap 11% of net profits).' }
+                ]
+            },
+            SBILL: {
+                code: 'SBILL',
+                paper: 'Paper 3',
+                title: 'Setting Up of Business, Industrial & Labour Laws',
+                color: 'emerald',
+                description: 'Business entity selection, startup registrations, intellectual property, and core Indian labour legislations.',
+                chapters: [
+                    { id: 'sbill-1', number: 'Lesson 1', title: 'Selection of Business Organization', notes: 'Comparison of Sole Proprietorship, Partnership Firm, Hindu Undivided Family (HUF), Limited Liability Partnership (LLP), One Person Company (OPC), Private Limited & Public Limited Company.' },
+                    { id: 'sbill-2', number: 'Lesson 2', title: 'Corporate Entities — Limited Liability Partnership (LLP)', notes: 'LLP Act, 2008: Hybrid structure combining flexibility of partnership with limited liability. Incorporation (FiLLiP), LLP Agreement, Designated Partners (min 2, at least 1 resident in India), Annual Filings (Form 8 & Form 11).' },
+                    { id: 'sbill-3', number: 'Lesson 3', title: 'Startups and its Registration', notes: 'DPIIT Startup Recognition criteria (up to 10 years from incorporation, turnover ≤ ₹100 Cr, innovation/scalability), Startup India Seed Fund, Angel Tax exemptions, Self-certification under Labour & Environmental Laws.' },
+                    { id: 'sbill-4', number: 'Lesson 4', title: 'Micro, Small and Medium Enterprises (MSME)', notes: 'MSMED Act, 2006 & Revised Composite Criteria: Micro (Investment ≤ ₹1 Cr, Turnover ≤ ₹5 Cr), Small (Investment ≤ ₹10 Cr, Turnover ≤ ₹50 Cr), Medium (Investment ≤ ₹50 Cr, Turnover ≤ ₹250 Cr). Udyam Registration & TReDS.' },
+                    { id: 'sbill-5', number: 'Lesson 5', title: 'Conversion of Business Entities', notes: 'Conversion of Partnership/LLP into Company (Section 366), Conversion of Private Company into Public Company & vice versa (Section 14 & 18), Conversion of OPC into Private/Public Company.' },
+                    { id: 'sbill-6', number: 'Lesson 6', title: 'Non-Corporate Entities & Trusts / Societies', notes: 'Indian Partnership Act, 1932 (Registration u/s 58, Consequences of non-registration u/s 69), Societies Registration Act, 1860, Indian Trusts Act, 1882.' },
+                    { id: 'sbill-7', number: 'Lesson 7', title: 'Financial Services Organization (NBFCs & Housing Finance)', notes: 'RBI Act, 1934 (Section 45-IA): Net Owned Fund requirements, Types of NBFCs (ICC, IFC, MFI, Core Investment Company), Registration & Prudential Norms.' },
+                    { id: 'sbill-8', number: 'Lesson 8', title: 'Business Collaborations & Joint Ventures', notes: 'Types of Joint Ventures (Equity-based vs Contractual), Foreign Collaboration under FEMA, Shareholders’ Agreement (SHA), Technical Know-how & Franchise Agreements.' },
+                    { id: 'sbill-9', number: 'Lesson 9', title: 'Setting up of Branch Office / Liaison Office / Project Office', notes: 'FEMA (Establishment in India of a Branch Office or a Liaison Office or a Project Office) Regulations: Permitted activities, RBI / AD Category-I Bank approval route, Annual Activity Certificate (AAC).' },
+                    { id: 'sbill-10', number: 'Lesson 10', title: 'Setting up of Business Outside India', notes: 'Overseas Direct Investment (ODI) Rules & Regulations under FEMA: Automatic vs Approval Route, Financial Commitment limits, Annual Performance Report (APR).' },
+                    { id: 'sbill-11', number: 'Lesson 11', title: 'Identifying Laws Applicable to Various Industries & Initial Registrations', notes: 'PAN, TAN, GST Registration, Shops & Establishments Act, Professional Tax, FSSAI, Import Export Code (IEC), Pollution Control Board NOCs (CTE & CTO).' },
+                    { id: 'sbill-12', number: 'Lesson 12', title: 'Intellectual Property Laws (Patents, Trademarks, Copyright, Designs)', notes: 'Patents Act, 1970 (20-year term), Trade Marks Act, 1999 (10-year renewable term), Copyright Act, 1957 (Lifetime + 60 years), Designs Act, 2000.' },
+                    { id: 'sbill-13', number: 'Lesson 13', title: 'Constitution & Labour Laws — Factories Act & Contract Labour', notes: 'Factories Act, 1948 (Health, Safety, Welfare, Working Hours, Annual Leave with Wages) & Contract Labour (Regulation and Abolition) Act, 1970.' },
+                    { id: 'sbill-14', number: 'Lesson 14', title: 'Laws of Welfare & Working Conditions (EPF, ESI, Gratuity, Bonus, Maternity)', notes: 'EPF & MP Act, 1952; ESI Act, 1948; Payment of Gratuity Act, 1972 (5 years continuous service, 15 days wages per year); Payment of Bonus Act, 1965 (8.33% min to 20% max); Maternity Benefit Act, 1961 (26 weeks).' },
+                    { id: 'sbill-15', number: 'Lesson 15', title: 'Law of Industrial Relations & Wages (ID Act, Minimum Wages, POSH)', notes: 'Industrial Disputes Act, 1947 (Strike, Lock-out, Lay-off, Retrenchment), Minimum Wages Act, 1948, Payment of Wages Act, 1936, and Sexual Harassment of Women at Workplace (POSH) Act, 2013 (Internal Committee).' }
+                ]
+            }
+        };
+
+        const MOTIVATIONAL_QUOTES = [
+            {
+                text: "Every time you think of closing this book, just remember the journey which made you open the book.",
+                author: "CS Executive Study Mantra"
+            },
+            {
+                text: "CS is not Earned, it is Owned.",
+                author: "Future Company Secretary Motto"
+            },
+            {
+                text: "A Company Secretary is the conscience keeper of the corporate world. Master the law today to lead the boardroom tomorrow.",
+                author: "Corporate Governance Wisdom"
+            },
+            {
+                text: "Don't count the hours you study; make every section, every case law, and every revision count.",
+                author: "ICSI Exam Strategy"
+            }
+        ];
+
+        // State Variables
+        let syllabusData = loadSyllabusData();
+        let currentQuoteIdx = 0;
+        let activeSubjectCode = null;
+        let activeChapterId = null;
+        let chatHistory = [];
+
+        function loadSyllabusData() {
+            try {
+                const saved = localStorage.getItem('nash_cs_syllabus_v1');
+                if (saved) {
+                    return JSON.parse(saved);
+                }
+            } catch (e) {
+                console.warn('Could not load saved syllabus:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_SYLLABUS));
+        }
+
+        function saveSyllabusData() {
+            try {
+                localStorage.setItem('nash_cs_syllabus_v1', JSON.stringify(syllabusData));
+            } catch (e) {
+                console.warn('Could not save syllabus:', e);
+            }
+        }
+
+        // =========================================================================
+        // 3. INITIALIZATION & NAVIGATION
+        // =========================================================================
+        window.onload = function () {
+            try {
+                initAmbient3DBackground();
+                initHero3DScales();
+                init3DCardTilts();
+            } catch (err) {
+                console.warn("3D scene fallback:", err);
+            }
+
+            // Restore saved student name if available
+            const savedName = localStorage.getItem('nash_cs_student_name');
+            if (savedName) {
+                applyStudentPrefixUI(savedName, false);
+            }
+            updateDashboardCounts();
+            renderSubjectCards();
+        };
+
+        function navigateTo(viewName) {
+            const views = ['dashboard', 'module1', 'success'];
+            views.forEach(v => {
+                const sectionEl = document.getElementById(`view-${v}`);
+                const navBtn = document.getElementById(`nav-${v}`);
+                if (sectionEl) {
+                    if (v === viewName) {
+                        sectionEl.classList.remove('hidden');
+                    } else {
+                        sectionEl.classList.add('hidden');
+                    }
+                }
+                if (navBtn) {
+                    if (v === viewName) {
+                        navBtn.classList.add('bg-slate-800', 'text-amber-400');
+                        navBtn.classList.remove('text-slate-300');
+                    } else {
+                        navBtn.classList.remove('bg-slate-800', 'text-amber-400');
+                        navBtn.classList.add('text-slate-300');
+                    }
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cycleQuote() {
+            currentQuoteIdx = (currentQuoteIdx + 1) % MOTIVATIONAL_QUOTES.length;
+            const quoteObj = MOTIVATIONAL_QUOTES[currentQuoteIdx];
+            const quoteEl = document.getElementById('hero-quote');
+            const authorEl = document.getElementById('hero-quote-author');
+            if (quoteEl) quoteEl.textContent = `"${quoteObj.text}"`;
+            if (authorEl) authorEl.textContent = `— ${quoteObj.author}`;
+        }
+
+        function updateDashboardCounts() {
+            ['JIGL', 'CLAW', 'SBILL'].forEach(code => {
+                const el = document.getElementById(`dash-count-${code}`);
+                if (el && syllabusData[code]) {
+                    el.textContent = `${syllabusData[code].chapters.length} Chapters`;
+                }
+            });
+        }
+
+        // =========================================================================
+        // 3A. THREE.JS 3D GRAPHICAL ENGINE (BACKGROUND + HERO SCALES OF JUSTICE)
+        // =========================================================================
+        function initAmbient3DBackground() {
+            const canvas = document.getElementById('three-bg-canvas');
+            if (!canvas || typeof THREE === 'undefined') return;
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 32;
+
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const goldLight = new THREE.PointLight(0xfbbf24, 1.8, 120);
+            goldLight.position.set(18, 20, 22);
+            scene.add(goldLight);
+            const blueLight = new THREE.PointLight(0x3b82f6, 1.4, 120);
+            blueLight.position.set(-20, -15, 18);
+            scene.add(blueLight);
+
+            // Floating 3D Geometric Corporate Polyhedra
+            const shapes = [];
+            const geometries = [
+                new THREE.OctahedronGeometry(1.1, 0),
+                new THREE.IcosahedronGeometry(1.0, 0),
+                new THREE.TorusGeometry(1.1, 0.25, 10, 24)
+            ];
+            const materials = [
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.25, wireframe: true }),
+                new THREE.MeshStandardMaterial({ color: 0x3b82f6, metalness: 0.65, roughness: 0.3, wireframe: true }),
+                new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.65, roughness: 0.35, wireframe: true })
+            ];
+
+            for (let i = 0; i < 16; i++) {
+                const mesh = new THREE.Mesh(geometries[i % geometries.length], materials[i % materials.length]);
+                mesh.position.set(
+                    (Math.random() - 0.5) * 58,
+                    (Math.random() - 0.5) * 38,
+                    (Math.random() - 0.5) * 22 - 6
+                );
+                mesh.userData = {
+                    rx: (Math.random() - 0.5) * 0.012,
+                    ry: (Math.random() - 0.5) * 0.015,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+                scene.add(mesh);
+                shapes.push(mesh);
+            }
+
+            // Starfield / Gold Dust Particles
+            const particleCount = 160;
+            const posArray = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 80;
+            }
+            const particlesGeo = new THREE.BufferGeometry();
+            particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const particlesMat = new THREE.PointsMaterial({ size: 0.16, color: 0xfde68a, transparent: true, opacity: 0.65 });
+            const particleSystem = new THREE.Points(particlesGeo, particlesMat);
+            scene.add(particleSystem);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            let clock = 0;
+            function animateBg() {
+                requestAnimationFrame(animateBg);
+                clock += 0.01;
+                shapes.forEach(s => {
+                    s.rotation.x += s.userData.rx;
+                    s.rotation.y += s.userData.ry;
+                    s.position.y += Math.sin(clock + s.userData.floatOffset) * 0.008;
+                });
+                particleSystem.rotation.y += 0.0008;
+                renderer.render(scene, camera);
+            }
+            animateBg();
+        }
+
+        function initHero3DScales() {
+            const canvas = document.getElementById('hero-3d-canvas');
+            if (!canvas || typeof THREE === 'undefined') return;
+
+            const parent = canvas.parentElement;
+            const width = parent.clientWidth || 380;
+            const height = parent.clientHeight || 240;
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+            camera.position.set(0, 1.2, 8.5);
+
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+            // Lights
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+            const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.6);
+            keyLight.position.set(5, 8, 6);
+            scene.add(keyLight);
+            const rimLight = new THREE.PointLight(0x60a5fa, 1.4, 20);
+            rimLight.position.set(-5, 2, -4);
+            scene.add(rimLight);
+
+            const goldMat = new THREE.MeshStandardMaterial({
+                color: 0xfbbf24,
+                metalness: 0.85,
+                roughness: 0.2
+            });
+            const darkNavyMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                metalness: 0.6,
+                roughness: 0.35
+            });
+
+            const emblemGroup = new THREE.Group();
+            scene.add(emblemGroup);
+
+            // Outer Orbital Governance Rings
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.06, 16, 64), goldMat);
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.95, 0.04, 16, 64), new THREE.MeshStandardMaterial({ color: 0x60a5fa, metalness: 0.7, roughness: 0.25 }));
+            ring2.rotation.x = Math.PI / 3;
+            emblemGroup.add(ring1, ring2);
+
+            // Scales of Justice Pedestal & Pillar
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 0.28, 32), darkNavyMat);
+            base.position.y = -1.75;
+            const baseTrim = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.05, 12, 32), goldMat);
+            baseTrim.rotation.x = Math.PI / 2;
+            baseTrim.position.y = -1.62;
+
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 3.1, 20), goldMat);
+            pillar.position.y = -0.15;
+
+            const crownSphere = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), goldMat);
+            crownSphere.position.y = 1.55;
+
+            emblemGroup.add(base, baseTrim, pillar, crownSphere);
+
+            // Balance Beam & Pans
+            const beamGroup = new THREE.Group();
+            beamGroup.position.y = 1.15;
+            emblemGroup.add(beamGroup);
+
+            const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 16), goldMat);
+            beam.rotation.z = Math.PI / 2;
+            beamGroup.add(beam);
+
+            function createPan(xPos) {
+                const panHolder = new THREE.Group();
+                panHolder.position.set(xPos, 0, 0);
+
+                const stringGeo = new THREE.CylinderGeometry(0.015, 0.015, 1.1, 8);
+                const s1 = new THREE.Mesh(stringGeo, goldMat);
+                s1.position.set(-0.25, -0.52, 0);
+                s1.rotation.z = -0.22;
+                const s2 = new THREE.Mesh(stringGeo, goldMat);
+                s2.position.set(0.25, -0.52, 0);
+                s2.rotation.z = 0.22;
+
+                const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.35, 0.16, 24), goldMat);
+                dish.position.y = -1.05;
+
+                panHolder.add(s1, s2, dish);
+                return panHolder;
+            }
+
+            const leftPan = createPan(-1.45);
+            const rightPan = createPan(1.45);
+            beamGroup.add(leftPan, rightPan);
+
+            // Mouse / Touch Drag Rotation
+            let isDragging = false;
+            let prevX = 0;
+            let prevY = 0;
+
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevX = e.clientX;
+                prevY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevX;
+                const dy = e.clientY - prevY;
+                emblemGroup.rotation.y += dx * 0.012;
+                emblemGroup.rotation.x = Math.max(-0.5, Math.min(0.5, emblemGroup.rotation.x + dy * 0.008));
+                prevX = e.clientX;
+                prevY = e.clientY;
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    prevX = e.touches[0].clientX;
+                    prevY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', () => { isDragging = false; });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - prevX;
+                const dy = e.touches[0].clientY - prevY;
+                emblemGroup.rotation.y += dx * 0.012;
+                emblemGroup.rotation.x = Math.max(-0.5, Math.min(0.5, emblemGroup.rotation.x + dy * 0.008));
+                prevX = e.touches[0].clientX;
+                prevY = e.touches[0].clientY;
+            }, { passive: true });
+
+            window.addEventListener('resize', () => {
+                if (!parent.clientWidth) return;
+                camera.aspect = parent.clientWidth / parent.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(parent.clientWidth, parent.clientHeight);
+            });
+
+            let t = 0;
+            function animateHero() {
+                requestAnimationFrame(animateHero);
+                t += 0.025;
+                if (!isDragging) {
+                    emblemGroup.rotation.y += 0.008;
+                }
+                ring1.rotation.z += 0.01;
+                ring2.rotation.y -= 0.012;
+                const tilt = Math.sin(t) * 0.09;
+                beamGroup.rotation.z = tilt;
+                leftPan.rotation.z = -tilt;
+                rightPan.rotation.z = -tilt;
+                renderer.render(scene, camera);
+            }
+            animateHero();
+        }
+
+        function init3DCardTilts() {
+            const cards = document.querySelectorAll('.card-3d');
+            cards.forEach(card => {
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = ((y - centerY) / centerY) * -6;
+                    const rotateY = ((x - centerX) / centerX) * 6;
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.015, 1.015, 1.015)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+                });
+            });
+        }
+
+        // =========================================================================
+        // 4. MODULE 1 SUBJECTS, CHAPTERS & STUDY WORKSPACE
+        // =========================================================================
+        function renderSubjectCards() {
+            const container = document.getElementById('module1-subjects');
+            if (!container) return;
+
+            const colorStyles = {
+                blue: { badge: 'bg-blue-100 text-blue-800', btn: 'bg-blue-600 hover:bg-blue-700 text-white', border: 'border-blue-200 hover:border-blue-400', icon: 'fa-gavel text-blue-600' },
+                amber: { badge: 'bg-amber-100 text-amber-900', btn: 'bg-amber-500 hover:bg-amber-600 text-navy-950 font-bold', border: 'border-amber-300 hover:border-amber-500', icon: 'fa-building-columns text-amber-600' },
+                emerald: { badge: 'bg-emerald-100 text-emerald-800', btn: 'bg-emerald-600 hover:bg-emerald-700 text-white', border: 'border-emerald-200 hover:border-emerald-400', icon: 'fa-briefcase text-emerald-600' }
+            };
+
+            container.innerHTML = Object.values(syllabusData).map(sub => {
+                const st = colorStyles[sub.color] || colorStyles.blue;
+                return `
+                    <div onclick="openSubject('${sub.code}')" class="cursor-pointer bg-white rounded-2xl p-6 border-2 ${st.border} shadow-md hover:shadow-xl transition-all flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="px-3 py-1 rounded-lg text-xs font-bold ${st.badge}">${sub.paper}</span>
+                                <i class="fa-solid ${st.icon} text-xl"></i>
+                            </div>
+                            <h3 class="text-xl font-bold text-navy-900">${sub.code}</h3>
+                            <p class="text-sm font-semibold text-slate-700 mt-1">${sub.title}</p>
+                            <p class="text-xs text-slate-500 mt-2 leading-relaxed">${sub.description}</p>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-600">${sub.chapters.length} Chapters</span>
+                            <span class="px-3.5 py-1.5 rounded-xl text-xs font-semibold ${st.btn} transition">
+                                Open Chapters →
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openSubject(code) {
+            activeSubjectCode = code;
+            activeChapterId = null;
+            navigateTo('module1');
+
+            const sub = syllabusData[code];
+            if (!sub) return;
+
+            document.getElementById('module1-subjects').classList.add('hidden');
+            document.getElementById('module1-workspace').classList.add('hidden');
+            document.getElementById('module1-chapters').classList.remove('hidden');
+
+            document.getElementById('crumb-subject-wrap').classList.remove('hidden');
+            document.getElementById('crumb-subject-wrap').classList.add('flex');
+            document.getElementById('crumb-subject').textContent = sub.code;
+            document.getElementById('crumb-chapter-wrap').classList.add('hidden');
+
+            document.getElementById('subject-badge').textContent = `${sub.paper} • ${sub.code}`;
+            document.getElementById('subject-title').textContent = sub.title;
+            document.getElementById('subject-desc').textContent = sub.description;
+
+            const searchInput = document.getElementById('chapter-search');
+            if (searchInput) searchInput.value = '';
+            renderChaptersGrid(sub.chapters);
+        }
+
+        function renderChaptersGrid(chapters) {
+            const grid = document.getElementById('chapters-grid');
+            if (!grid) return;
+
+            if (!chapters.length) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">No matching chapters found.</div>`;
+                return;
+            }
+
+            grid.innerHTML = chapters.map(ch => `
+                <div onclick="openChapter('${ch.id}')" class="cursor-pointer group bg-white hover:bg-amber-50/40 rounded-2xl p-5 border border-slate-200 hover:border-amber-400 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="px-2.5 py-0.5 rounded-md bg-slate-100 group-hover:bg-amber-100 text-slate-700 group-hover:text-amber-900 text-xs font-bold">
+                                ${ch.number}
+                            </span>
+                            <i class="fa-solid fa-robot text-slate-300 group-hover:text-amber-500 transition"></i>
+                        </div>
+                        <h4 class="font-bold text-navy-900 text-sm sm:text-base group-hover:text-amber-800 transition leading-snug">
+                            ${ch.title}
+                        </h4>
+                        <p class="text-xs text-slate-500 mt-2 line-clamp-2">${ch.notes}</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-amber-600">
+                        <span>Open Notes & AI Tutor</span>
+                        <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterChapters() {
+            if (!activeSubjectCode) return;
+            const query = (document.getElementById('chapter-search').value || '').toLowerCase().trim();
+            const allChapters = syllabusData[activeSubjectCode].chapters;
+            const filtered = allChapters.filter(ch =>
+                ch.title.toLowerCase().includes(query) ||
+                ch.number.toLowerCase().includes(query) ||
+                ch.notes.toLowerCase().includes(query)
+            );
+            renderChaptersGrid(filtered);
+        }
+
+        function resetToSubjects() {
+            activeSubjectCode = null;
+            activeChapterId = null;
+            document.getElementById('module1-subjects').classList.remove('hidden');
+            document.getElementById('module1-chapters').classList.add('hidden');
+            document.getElementById('module1-workspace').classList.add('hidden');
+            document.getElementById('crumb-subject-wrap').classList.add('hidden');
+            document.getElementById('crumb-chapter-wrap').classList.add('hidden');
+            renderSubjectCards();
+        }
+
+        function backToChapters() {
+            if (!activeSubjectCode) {
+                resetToSubjects();
+                return;
+            }
+            openSubject(activeSubjectCode);
+        }
+
+        function openChapter(chapterId) {
+            if (!activeSubjectCode) return;
+            const sub = syllabusData[activeSubjectCode];
+            const chapter = sub.chapters.find(c => c.id === chapterId);
+            if (!chapter) return;
+
+            activeChapterId = chapterId;
+            document.getElementById('module1-subjects').classList.add('hidden');
+            document.getElementById('module1-chapters').classList.add('hidden');
+            document.getElementById('module1-workspace').classList.remove('hidden');
+
+            document.getElementById('crumb-chapter-wrap').classList.remove('hidden');
+            document.getElementById('crumb-chapter-wrap').classList.add('flex');
+            document.getElementById('crumb-chapter').textContent = `${chapter.number}: ${chapter.title}`;
+
+            document.getElementById('ws-subject-tag').textContent = `${sub.code} • ${chapter.number}`;
+            document.getElementById('ws-chapter-title').textContent = chapter.title;
+
+            renderChapterNotes(chapter);
+            initChapterChat(sub, chapter);
+            renderSuggestedPrompts(sub, chapter);
+        }
+
+        function renderChapterNotes(chapter) {
+            const container = document.getElementById('ws-chapter-content');
+            const paragraphs = chapter.notes.split(/\n+/).filter(Boolean);
+            container.innerHTML = paragraphs.map(p => `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-700 leading-relaxed">
+                    ${escapeHtml(p)}
+                </div>
+            `).join('');
+        }
+
+        // =========================================================================
+        // 5. DOMAIN-LOCKED AI DOUBT SOLVER (JIGL, CLAW & SBILL ONLY)
+        // =========================================================================
+        function initChapterChat(subject, chapter) {
+            chatHistory = [];
+            const box = document.getElementById('chat-messages');
+            box.innerHTML = `
+                <div class="chat-bubble-ai p-3.5 text-xs sm:text-sm shadow-sm">
+                    <p class="font-bold text-navy-900 mb-1">Welcome to ${subject.code} — ${chapter.number}!</p>
+                    <p class="text-slate-600 leading-relaxed">
+                        I am your <strong>Nash CS AI Tutor</strong>. Ask me any doubt on <strong>${escapeHtml(chapter.title)}</strong>, bare act sections, case laws, or anything from <strong>JIGL, CLAW, or SBILL</strong>.
+                    </p>
+                </div>
+            `;
+        }
+
+        function renderSuggestedPrompts(subject, chapter) {
+            const container = document.getElementById('suggested-prompts');
+            const prompts = [
+                `Summarize ${chapter.title}`,
+                `Key sections & case laws in ${chapter.title}`,
+                `Exam-style question from ${chapter.title}`
+            ];
+            container.innerHTML = prompts.map((p, idx) => `
+                <button type="button" data-prompt-idx="${idx}" onclick="sendQuickPromptByIdx(${idx})"
+                    class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 text-xs font-medium transition border border-slate-200">
+                    ${escapeHtml(p)}
+                </button>
+            `).join('');
+            window.__currentSuggestedPrompts = prompts;
+        }
+
+        function sendQuickPromptByIdx(idx) {
+            const prompts = window.__currentSuggestedPrompts || [];
+            if (!prompts[idx]) return;
+            document.getElementById('chat-input').value = prompts[idx];
+            handleChatSubmit(new Event('submit'));
+        }
+
+        function clearChat() {
+            if (!activeSubjectCode || !activeChapterId) return;
+            const sub = syllabusData[activeSubjectCode];
+            const ch = sub.chapters.find(c => c.id === activeChapterId);
+            if (ch) initChapterChat(sub, ch);
+        }
+
+        function handleChatSubmit(e) {
+            if (e) e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const question = (input.value || '').trim();
+            if (!question) return;
+
+            appendMessage('user', question);
+            input.value = '';
+
+            const sub = syllabusData[activeSubjectCode] || syllabusData.CLAW;
+            const chapter = sub.chapters.find(c => c.id === activeChapterId) || sub.chapters[0];
+
+            setTimeout(() => {
+                const reply = generateDomainLockedAnswer(question, sub, chapter);
+                appendMessage('ai', reply);
+            }, 320);
+        }
+
+        function appendMessage(role, text) {
+            const box = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
+
+            const bubble = document.createElement('div');
+            bubble.className = role === 'user'
+                ? 'chat-bubble-user px-4 py-2.5 text-xs sm:text-sm max-w-[85%] shadow-sm'
+                : 'chat-bubble-ai px-4 py-3 text-xs sm:text-sm max-w-[90%] shadow-sm space-y-2 leading-relaxed';
+
+            bubble.innerHTML = role === 'user' ? escapeHtml(text) : formatAiResponse(text);
+            wrapper.appendChild(bubble);
+            box.appendChild(wrapper);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function generateDomainLockedAnswer(query, subject, chapter) {
+            const q = query.toLowerCase();
+
+            // Strict domain keywords across JIGL, CLAW, SBILL & general academic study queries
+            const allowedKeywords = [
+                'law', 'act', 'section', 'rule', 'company', 'companies', 'director', 'board', 'meeting',
+                'share', 'capital', 'dividend', 'audit', 'auditor', 'memorandum', 'articles', 'moa', 'aoa',
+                'charge', 'deposit', 'debenture', 'kmp', 'secretary', 'csr', 'dormant', 'merger', 'amalgamation',
+                'nclt', 'roc', 'icsi', 'jigl', 'claw', 'sbill', 'constitution', 'writ', 'tort', 'cpc', 'crpc',
+                'bns', 'bnss', 'evidence', 'arbitration', 'stamp', 'registration', 'rti', 'llp', 'startup',
+                'msme', 'labour', 'factory', 'factories', 'gratuity', 'bonus', 'epf', 'esi', 'maternity',
+                'posh', 'patent', 'trademark', 'copyright', 'fema', 'odi', 'nbfc', 'case', 'precedent',
+                'statute', 'interpretation', 'summarize', 'summary', 'explain', 'exam', 'question', 'notes',
+                'chapter', 'lesson', 'provision', 'compliance', 'form', 'resolution', 'quorum', 'proxy'
+            ];
+
+            const isInDomain = allowedKeywords.some(kw => q.includes(kw)) || q.length <= 28;
+            if (!isInDomain) {
+                return `⚠️ **Out-of-Scope Query:** I am strictly configured to assist only with **CS Executive Module 1 subjects (JIGL, CLAW, and SBILL)** and your uploaded chapter study material.\n\nPlease ask a question related to **${chapter.title}** or another provision under JIGL, CLAW, or SBILL!`;
+            }
+
+            if (q.includes('summarize') || q.includes('summary')) {
+                return `📘 **Chapter Summary — ${chapter.number}: ${chapter.title} (${subject.code})**\n\n• **Core Provisions:** ${chapter.notes}\n\n• **Exam Tip:** Always quote exact Section numbers, Form numbers (e.g., SPICe+, MGT-7, CHG-1, MR-3), and Secretarial Standards (SS-1 / SS-2) where applicable for full marks in ICSI exams.`;
+            }
+
+            if (q.includes('exam') || q.includes('question')) {
+                return `📝 **ICSI Exam-Style Practice Question (${subject.code} — ${chapter.number})**\n\n**Q:** Examine the statutory compliance requirements and legal consequences relating to *${chapter.title}* under the applicable provisions.\n\n**Model Answer Structure:**\n1. **Relevant Provision:** Cite the governing section/rule from *${chapter.title}*.\n2. **Analysis:** Break down conditions, timelines, and thresholds: ${chapter.notes}\n3. **Conclusion:** State the mandatory filing/compliance outcome clearly.`;
+            }
+
+            // Search across all chapters in the active subject for relevant match
+            const matchedChapter = subject.chapters.find(c =>
+                q.split(/\W+/).some(word => word.length > 3 && (c.title.toLowerCase().includes(word) || c.notes.toLowerCase().includes(word)))
+            ) || chapter;
+
+            return `⚖️ **${subject.code} Mentor Explanation (${matchedChapter.number}: ${matchedChapter.title})**\n\nBased on your study material and ICSI Module 1 provisions:\n\n${matchedChapter.notes}\n\n💡 *Tip: Need a case-law breakdown or form checklist for this topic? Just ask!*`;
+        }
+
+        function formatAiResponse(text) {
+            return escapeHtml(text)
+                .replace(/\*\*(.*?)\*\*/g, '<strong class="text-navy-900">$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n/g, '<br>');
+        }
+
+        // =========================================================================
+        // 6. UPLOAD CHAPTER MATERIAL MODAL
+        // =========================================================================
+        function openUploadModal(preselectCurrent = false) {
+            const modal = document.getElementById('upload-modal');
+            modal.classList.remove('hidden');
+
+            const subSelect = document.getElementById('upload-subject');
+            if (preselectCurrent && activeSubjectCode) {
+                subSelect.value = activeSubjectCode;
+            }
+            populateUploadChapters(preselectCurrent ? activeChapterId : null);
+        }
+
+        function closeUploadModal() {
+            document.getElementById('upload-modal').classList.add('hidden');
+            document.getElementById('upload-file-input').value = '';
+        }
+
+        function populateUploadChapters(selectedChId = null) {
+            const subCode = document.getElementById('upload-subject').value;
+            const chSelect = document.getElementById('upload-chapter-select');
+            const chapters = syllabusData[subCode]?.chapters || [];
+
+            chSelect.innerHTML = chapters.map(c => `
+                <option value="${c.id}" ${c.id === selectedChId ? 'selected' : ''}>${c.number}: ${escapeHtml(c.title)}</option>
+            `).join('') + `<option value="__NEW__">+ Create New Chapter...</option>`;
+
+            toggleNewChapterInput();
+        }
+
+        function toggleNewChapterInput() {
+            const val = document.getElementById('upload-chapter-select').value;
+            const wrap = document.getElementById('new-chapter-title-wrap');
+            const contentBox = document.getElementById('upload-content-text');
+            const subCode = document.getElementById('upload-subject').value;
+
+            if (val === '__NEW__') {
+                wrap.classList.remove('hidden');
+                contentBox.value = '';
+            } else {
+                wrap.classList.add('hidden');
+                const ch = syllabusData[subCode]?.chapters.find(c => c.id === val);
+                if (ch) contentBox.value = ch.notes;
+            }
+        }
+
+        function handleFileRead(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                document.getElementById('upload-content-text').value = e.target.result || '';
+                showToast(`Loaded "${file.name}" into editor`);
+            };
+            reader.readAsText(file);
+        }
+
+        function saveUploadedMaterial(event) {
+            event.preventDefault();
+            const subCode = document.getElementById('upload-subject').value;
+            const chVal = document.getElementById('upload-chapter-select').value;
+            const content = (document.getElementById('upload-content-text').value || '').trim();
+            if (!content) return;
+
+            const subject = syllabusData[subCode];
+            if (!subject) return;
+
+            if (chVal === '__NEW__') {
+                const newTitle = (document.getElementById('upload-new-chapter-title').value || '').trim() || `Lesson ${subject.chapters.length + 1}: Custom Notes`;
+                const newId = `${subCode.toLowerCase()}-${Date.now()}`;
+                subject.chapters.push({
+                    id: newId,
+                    number: `Lesson ${subject.chapters.length + 1}`,
+                    title: newTitle,
+                    notes: content
+                });
+                saveSyllabusData();
+                updateDashboardCounts();
+                closeUploadModal();
+                openSubject(subCode);
+                openChapter(newId);
+                showToast('New chapter material added!');
+            } else {
+                const ch = subject.chapters.find(c => c.id === chVal);
+                if (ch) {
+                    ch.notes = content;
+                    saveSyllabusData();
+                    closeUploadModal();
+                    if (activeSubjectCode === subCode && activeChapterId === ch.id) {
+                        renderChapterNotes(ch);
+                    }
+                    showToast('Chapter study material updated!');
+                }
+            }
+        }
+
+        // =========================================================================
+        // 7. SUCCESS SECTION & "CS" PREFIX GENERATOR + 3D CREST CANVAS
+        // =========================================================================
+        function handlePrefixClaim(event) {
+            event.preventDefault();
+            const input = document.getElementById('student-name-input');
+            let rawName = (input.value || '').trim();
+            if (!rawName) return;
+
+            // Strip duplicate "CS " if user typed it already
+            rawName = rawName.replace(/^cs\s+/i, '').trim();
+            localStorage.setItem('nash_cs_student_name', rawName);
+            applyStudentPrefixUI(rawName, true);
+        }
+
+        function applyStudentPrefixUI(cleanName, notify = true) {
+            const fullTitle = `CS ${cleanName}`;
+
+            // Update Top Banner
+            const banner = document.getElementById('prefix-banner');
+            const bannerName = document.getElementById('banner-user-name');
+            if (banner && bannerName) {
+                banner.classList.remove('hidden');
+                bannerName.textContent = fullTitle;
+            }
+
+            // Update Success Result Card
+            const resultBox = document.getElementById('cs-identity-result');
+            const nameDisplay = document.getElementById('cs-prefixed-name');
+            const inputEl = document.getElementById('student-name-input');
+            if (inputEl && !inputEl.value) inputEl.value = cleanName;
+
+            if (resultBox && nameDisplay) {
+                resultBox.classList.remove('hidden');
+                nameDisplay.textContent = fullTitle;
+                renderCrestCanvas(fullTitle);
+            }
+
+            if (notify) {
+                showToast(`Designation unlocked: ${fullTitle}`);
+            }
+        }
+
+        function renderCrestCanvas(fullTitle) {
+            const canvas = document.getElementById('cs-crest-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Deep Metallic Navy Background
+            const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+            bgGrad.addColorStop(0, '#020617');
+            bgGrad.addColorStop(0.5, '#0f172a');
+            bgGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Outer & Inner Gold Foil Borders
+            const goldGrad = ctx.createLinearGradient(0, 0, w, h);
+            goldGrad.addColorStop(0, '#fde047');
+            goldGrad.addColorStop(0.5, '#f59e0b');
+            goldGrad.addColorStop(1, '#b45309');
+
+            ctx.strokeStyle = goldGrad;
+            ctx.lineWidth = 4;
+            ctx.strokeRect(12, 12, w - 24, h - 24);
+            ctx.lineWidth = 1;
+            ctx.strokeRect(20, 20, w - 40, h - 40);
+
+            // Top Subtitle
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('FUTURE MEMBER OF THE INSTITUTE OF COMPANY SECRETARIES OF INDIA', w / 2, 54);
+
+            // Main Embossed CS Prefixed Name
+            ctx.fillStyle = goldGrad;
+            ctx.font = 'bold 36px "Playfair Display", Georgia, serif';
+            ctx.fillText(fullTitle, w / 2, 118);
+
+            // Divider Line
+            ctx.beginPath();
+            ctx.moveTo(w * 0.25, 142);
+            ctx.lineTo(w * 0.75, 142);
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Required Quote
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'italic bold 19px "Playfair Display", Georgia, serif';
+            ctx.fillText('“CS is not Earned, it is Owned.”', w / 2, 182);
+        }
+
+        function downloadCrestBadge() {
+            const canvas = document.getElementById('cs-crest-canvas');
+            if (!canvas) return;
+            const link = document.createElement('a');
+            link.download = 'CS-Identity-Crest.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('3D CS Nameplate downloaded!');
+        }
+
+        // =========================================================================
+        // 8. UTILITIES (TOAST & HTML ESCAPING)
+        // =========================================================================
+        function showToast(message) {
+            const toast = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-msg');
+            if (!toast || !msgEl) return;
+            msgEl.textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
