@@ -1,0 +1,8 @@
+{
+  "name": "Nash CS Executive",
+  "description": "ICSI CS Executive Module 1 study portal featuring Company Law (CLAW), JIGL, SBILL notes, and a Gemini-powered Company Law AI tutor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
